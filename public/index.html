@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#2d233a" />
+    <meta name="description" content="Khởi Phố, game mô phỏng điều hành startup." />
+    <title>Khởi Phố · Game mô phỏng startup</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/app.mjs"></script>
+  </head>
+  <body>
+    <main class="game" data-mode="boot" data-view="office" aria-label="Khởi Phố">
+      <div class="world">
+        <canvas id="scene" aria-label="Không gian chơi isometric"></canvas>
+      </div>
+
+      <section id="boot" class="boot" aria-live="polite">
+        <span data-icon="building"></span>
+        <h1>Khởi Phố<span>.</span></h1>
+        <p id="boot-message">Đang mở văn phòng…</p>
+        <button type="button" class="button secondary" data-retry hidden>Thử lại</button>
+      </section>
+
+      <section id="founder-screen" class="founder-screen" aria-label="Lập công ty" hidden></section>
+
+      <div id="play" class="play-interface" hidden>
+        <div id="scene-markers" class="scene-markers" aria-label="Địa điểm và nhân viên"></div>
+
+        <header class="status-hud" aria-label="Trạng thái công ty">
+          <span class="status-company"
+            ><span data-icon="building"></span><strong id="company-name"></strong
+          ></span>
+          <span class="status-cash" title="Tiền mặt"
+            ><span data-icon="wallet"></span><strong id="cash"></strong
+          ></span>
+          <span class="status-day"><span data-icon="calendar"></span><strong id="day"></strong></span>
+        </header>
+
+        <details id="game-menu" class="game-menu game-popover">
+          <summary aria-label="Menu game" title="Menu game"><span data-icon="gear"></span></summary>
+          <div class="popover-body">
+            <button type="button" data-panel="finance"><span data-icon="wallet"></span>Tài chính</button>
+            <button type="button" data-panel="upgrades"><span data-icon="lightning"></span>Nâng cấp</button>
+            <button type="button" data-panel="coop"><span data-icon="globe"></span>Co-op</button>
+            <button type="button" data-panel="account">
+              <span data-icon="person"></span>Lưu liên thiết bị
+            </button>
+            <button type="button" data-panel="log"><span data-icon="activity"></span>Nhật ký</button>
+            <button type="button" data-panel="guide"><span data-icon="help"></span>Hướng dẫn</button>
+            <button type="button" data-fullscreen><span data-icon="focus"></span>Toàn màn hình</button>
+            <button type="button" data-begin><span data-icon="flag"></span>Khởi nghiệp mới</button>
+          </div>
+        </details>
+
+        <details id="district-menu" class="district-menu game-popover" hidden>
+          <summary aria-label="Chọn quận" title="Chọn quận">
+            <span data-icon="map"></span><span id="district-name"></span><span data-icon="caret"></span>
+          </summary>
+          <div id="districts" class="popover-body"></div>
+        </details>
+
+        <aside class="inspector" id="inspector" aria-labelledby="inspector-title" hidden>
+          <header class="inspector-head">
+            <div>
+              <p id="inspector-context" hidden></p>
+              <h2 id="inspector-title" tabindex="-1"></h2>
+            </div>
+            <button
+              type="button"
+              class="icon-button"
+              data-close
+              aria-label="Đóng bảng thao tác"
+              title="Đóng (Esc)"
+            >
+              <span data-icon="x"></span>
+            </button>
+          </header>
+          <div class="dialog-content" id="inspector-content"></div>
+        </aside>
+
+        <div id="camera-tools" class="camera-tools" aria-label="Góc nhìn thành phố" hidden>
+          <button type="button" class="icon-button" data-zoom="0.15" aria-label="Phóng to" title="Phóng to">
+            <span data-icon="plus"></span>
+          </button>
+          <button type="button" class="icon-button" data-zoom="-0.15" aria-label="Thu nhỏ" title="Thu nhỏ">
+            <span data-icon="minus"></span>
+          </button>
+          <button
+            type="button"
+            class="icon-button"
+            data-zoom="0"
+            aria-label="Đặt lại góc nhìn"
+            title="Đặt lại góc nhìn"
+          >
+            <span data-icon="focus"></span>
+          </button>
+        </div>
+
+        <footer class="control-deck">
+          <nav class="game-dock" aria-label="Điều khiển công ty">
+            <button type="button" data-view="office" aria-label="Văn phòng" aria-keyshortcuts="1">
+              <kbd>1</kbd><span data-icon="building"></span><b>Văn phòng</b>
+            </button>
+            <button type="button" data-panel="contracts" aria-label="Hợp đồng" aria-keyshortcuts="2">
+              <kbd>2</kbd><span data-icon="briefcase"></span><b>Hợp đồng</b
+              ><small id="offer-count" class="dock-counter" hidden></small>
+            </button>
+            <button type="button" data-panel="team" aria-label="Đội ngũ" aria-keyshortcuts="3">
+              <kbd>3</kbd><span data-icon="users"></span><b>Đội ngũ</b>
+            </button>
+            <button type="button" data-view="city" aria-label="Thành phố" aria-keyshortcuts="M">
+              <kbd>M</kbd><span data-icon="city"></span><b>Thành phố</b>
+            </button>
+          </nav>
+          <div class="turn-hud">
+            <span id="save-state" class="save-state" role="status"
+              ><i></i><span id="saved">Đã lưu</span></span
+            >
+            <div class="speed-controls" aria-label="Tốc độ thời gian">
+              <button type="button" data-speed="0" aria-label="Dừng thời gian" title="Dừng thời gian">
+                <span data-icon="pause"></span>
+              </button>
+              <button
+                type="button"
+                data-speed="1"
+                aria-label="Tốc độ bình thường"
+                title="Một ngày mỗi 6 giây"
+              >
+                <span data-icon="play"></span>
+              </button>
+              <button type="button" data-speed="2" aria-label="Tốc độ nhanh" title="Một ngày mỗi 2,5 giây">
+                <span data-icon="fast"></span>
+              </button>
+            </div>
+            <button type="button" class="button primary next-day" data-action="advance">
+              <span data-icon="sun"></span>Qua ngày
+            </button>
+          </div>
+        </footer>
+      </div>
+    </main>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+  </body>
+</html>
