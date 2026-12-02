@@ -2,10 +2,9 @@ import { randomBytes } from 'node:crypto';
 import { CITY, COOP_PROJECTS, companyFocus } from '../public/catalog.mjs';
 import { ledger, requireRule, workCapacity } from './game.mjs';
 
-function read(db, code) {
-  const row = db.prepare('SELECT data FROM rooms WHERE code=?').get(code);
-  if (!row) return null;
-  const room = JSON.parse(row.data);
+async function read(db, code) {
+  const room = await db.rooms.read(code);
+  if (!room) return null;
   room.members.forEach((member, index) => {
     member.slot ??= index + 1;
   });
@@ -15,14 +14,8 @@ function read(db, code) {
   return room;
 }
 
-function save(db, room) {
-  db.prepare(
-    'INSERT INTO rooms (code, data) VALUES (?, ?) ON CONFLICT(code) DO UPDATE SET data=excluded.data',
-  ).run(room.code, JSON.stringify(room));
-}
-
-export function roomFor(db, code, id) {
-  const room = code && read(db, code);
+export async function roomFor(db, code, id) {
+  const room = code && await read(db, code);
   if (!room) return null;
   return {
     code,
@@ -40,15 +33,14 @@ export function roomFor(db, code, id) {
   };
 }
 
-export function handleRoom(db, id, game, input, clearCompanyRoom) {
-  const room = game.roomCode && read(db, game.roomCode);
+export async function handleRoom(db, id, game, input, clearCompanyRoom) {
+  const room = game.roomCode && await read(db, game.roomCode);
   const member = room?.members.find((entry) => entry.id === id);
   if (input.type === 'create' || input.type === 'join') {
-    requireRule(game.reputation >= 19, 'Cần 19 điểm danh tiếng để liên minh tại Quận Sáng Tạo.');
     requireRule(!member, 'Công ty đã có phòng co-op.');
     const entry = { id, name: game.name, contribution: 0, lastDay: 0, claimed: false };
     if (input.type === 'create') {
-      const project = input.project ?? 'creative';
+      const project = input.project ?? (game.reputation >= CITY[1].unlock ? 'creative' : 'starter');
       requireRule(Object.hasOwn(COOP_PROJECTS, project), 'Dự án co-op không có trong thành phố.');
       const { title, district, work, reward } = COOP_PROJECTS[project];
       requireRule(
@@ -58,8 +50,8 @@ export function handleRoom(db, id, game, input, clearCompanyRoom) {
       let code;
       do {
         code = randomBytes(4).toString('hex').toUpperCase();
-      } while (read(db, code));
-      save(db, {
+      } while (await read(db, code));
+      await db.rooms.write(code, {
         code,
         host: id,
         title,
@@ -76,7 +68,7 @@ export function handleRoom(db, id, game, input, clearCompanyRoom) {
     }
     const code = typeof input.code === 'string' ? input.code.trim().toUpperCase() : '';
     requireRule(/^[A-F0-9]{8}$/.test(code), 'Mã phòng cần 8 ký tự.');
-    const target = read(db, code);
+    const target = await read(db, code);
     requireRule(
       target && target.open && target.progress < target.work && target.members.length < 4,
       'Phòng không tồn tại, đã khóa, đã đầy hoặc đã hoàn thành.',
@@ -84,7 +76,7 @@ export function handleRoom(db, id, game, input, clearCompanyRoom) {
     const zone = CITY[COOP_PROJECTS[target.project].district];
     requireRule(game.reputation >= zone.unlock, `Cần ${zone.unlock} danh tiếng để tham gia dự án này.`);
     target.members.push({ ...entry, slot: target.nextSlot++ });
-    save(db, target);
+    await db.rooms.write(code, target);
     game.roomCode = code;
     return;
   }
@@ -134,7 +126,7 @@ export function handleRoom(db, id, game, input, clearCompanyRoom) {
     );
     room.progress -= leaving.contribution;
     room.members = room.members.filter((person) => person.id !== leaving.id);
-    clearCompanyRoom(leaving.id);
+    await clearCompanyRoom(leaving.id);
   } else if (input.type === 'leave') {
     const finished = room.progress >= room.work;
     requireRule(!finished || !member.contribution || member.claimed, 'Hãy nhận thù lao trước khi rời phòng.');
@@ -146,12 +138,12 @@ export function handleRoom(db, id, game, input, clearCompanyRoom) {
     game.roomCode = null;
     room.members = room.members.filter((entry) => entry.id !== id);
     if (room.members.length === 0) {
-      db.prepare('DELETE FROM rooms WHERE code=?').run(room.code);
+      await db.rooms.remove(room.code);
       return;
     }
     if (room.host === id) room.host = room.members[0].id;
   } else {
     requireRule(false, 'Hành động phòng không hợp lệ.');
   }
-  save(db, room);
+  await db.rooms.write(room.code, room);
 }

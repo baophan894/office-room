@@ -1,4 +1,5 @@
 import { cityDistrictCenter, drawCity } from './city.mjs';
+import { createMeshPainter } from './three-scene.mjs';
 
 const palette = {
   oak: ['#f2c394', '#c79072', '#ae735b'],
@@ -11,7 +12,16 @@ const palette = {
 };
 
 export function createScene(canvas, activate, showMarkers) {
-  const ctx = canvas.getContext('2d');
+  let painter;
+  try {
+    painter = createMeshPainter(canvas);
+  } catch {
+    canvas.parentElement.querySelector('.scene-unavailable').hidden = false;
+    return { update() {}, zoom() {} };
+  }
+  const { poly, line, oval } = painter;
+  const signsLayer = canvas.parentElement.querySelector('.scene-signs');
+  const signs = [];
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   let width = 0,
     height = 0,
@@ -32,26 +42,6 @@ export function createScene(canvas, activate, showMarkers) {
     pending = 0,
     lastFrame = 0;
   const iso = (x, y, z = 0) => [ox + (x - y) * scale, oy + ((x + y) * 0.51 - z) * scale];
-  const surface = (points, fill, stroke) => {
-    ctx.beginPath();
-    points.forEach(([x, y], index) => (index ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-    ctx.closePath();
-    if (fill) {
-      ctx.fillStyle = fill;
-      ctx.fill();
-    }
-    if (stroke) {
-      ctx.strokeStyle = stroke;
-      ctx.stroke();
-    }
-  };
-  const poly = (points, fill, stroke) =>
-    surface(
-      points.map((point) => iso(...point)),
-      fill,
-      stroke,
-    );
-
   function box(x, y, z, w, d, h, colors, stroke) {
     const a = [x, y, z],
       b = [x + w, y, z],
@@ -61,26 +51,6 @@ export function createScene(canvas, activate, showMarkers) {
     poly([e, c, top(c), top(e)], colors[1], stroke);
     poly([b, c, top(c), top(b)], colors[2], stroke);
     poly([top(a), top(b), top(c), top(e)], colors[0], stroke);
-  }
-
-  function line(points, color, weight = 1) {
-    ctx.beginPath();
-    points.forEach((point, index) => {
-      const [x, y] = iso(...point);
-      index ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
-    });
-    ctx.strokeStyle = color;
-    ctx.lineWidth = weight * scale;
-    ctx.stroke();
-    ctx.lineWidth = 1;
-  }
-
-  function oval(x, y, z, rx, ry, color, angle = 0) {
-    const [u, v] = iso(x, y, z);
-    ctx.beginPath();
-    ctx.ellipse(u, v, rx * scale, ry * scale, angle, 0, Math.PI * 2);
-    ctx.fillStyle = color;
-    ctx.fill();
   }
 
   function rug(x, y, w, d, color) {
@@ -129,9 +99,6 @@ export function createScene(canvas, activate, showMarkers) {
       ],
       '#8b748f',
     );
-    const gradient = ctx.createLinearGradient(0, oy - 210 * scale, 0, oy + 30 * scale);
-    gradient.addColorStop(0, '#fff2df');
-    gradient.addColorStop(1, '#b8b5dc');
     poly(
       [
         [0.5, y + 2.5, 32],
@@ -139,7 +106,7 @@ export function createScene(canvas, activate, showMarkers) {
         [0.5, y + width - 2.5, high - 3],
         [0.5, y + 2.5, high - 3],
       ],
-      gradient,
+      ['#b8b5dc', '#b8b5dc', '#e9deeb', '#e9deeb'],
     );
     for (let i = 5; i < width - 5; i += 7) {
       const top = 40 + ((i * 9) % 16);
@@ -408,7 +375,6 @@ export function createScene(canvas, activate, showMarkers) {
   }
 
   function selectionCorners(x, y, width, height) {
-    ctx.beginPath();
     for (const [sx, sy] of [
       [-1, -1],
       [-1, 1],
@@ -417,16 +383,33 @@ export function createScene(canvas, activate, showMarkers) {
     ]) {
       const px = x + sx * width,
         py = y + sy * height;
-      ctx.moveTo(px - sx * Math.min(10, width * 0.43), py);
-      ctx.lineTo(px, py);
-      ctx.lineTo(px, py - sy * Math.min(10, height * 0.43));
+      painter.screenLine(
+        [[px - sx * Math.min(10, width * 0.43), py], [px, py], [px, py - sy * Math.min(10, height * 0.43)]],
+        '#e98177',
+        Math.max(1.6, scale * 0.87),
+      );
     }
-    ctx.strokeStyle = '#e98177';
-    ctx.lineWidth = Math.max(1.6, scale * 0.87);
-    ctx.lineCap = 'round';
-    ctx.stroke();
-    ctx.lineWidth = 1;
-    ctx.lineCap = 'butt';
+  }
+
+  function sign(copy, x, y, z, skew, size) {
+    const [left, top] = iso(x, y, z);
+    signs.push({ copy, left, top, skew, size: size * scale });
+  }
+
+  function renderSigns() {
+    while (signsLayer.children.length > signs.length) signsLayer.lastElementChild.remove();
+    signs.forEach(({ copy, left, top, skew, size }, index) => {
+      let element = signsLayer.children[index];
+      if (!element) {
+        element = document.createElement('span');
+        signsLayer.append(element);
+      }
+      if (element.textContent !== copy) element.textContent = copy;
+      element.style.left = `${left}px`;
+      element.style.top = `${top}px`;
+      element.style.fontSize = `${size}px`;
+      element.style.transform = `translate(-50%, -50%) skewY(${skew}deg)`;
+    });
   }
 
   function starterDoor(x, y) {
@@ -463,16 +446,7 @@ export function createScene(canvas, activate, showMarkers) {
       ],
       '#857197',
     );
-    const [px, py] = iso(x + 2.3, y + 22, 16.3);
-    ctx.save();
-    ctx.translate(px, py);
-    ctx.transform(1, -0.51, 0, 1, 0, 0);
-    ctx.font = `700 ${4.1 * scale}px Be, sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#fff0e9';
-    ctx.fillText('28 m²', 0, 0);
-    ctx.restore();
+    sign('28 m²', x + 2.3, y + 22, 16.3, -27, 4.1);
     poly(
       [
         [x + 10, y + 1, -18.7],
@@ -540,9 +514,6 @@ export function createScene(canvas, activate, showMarkers) {
         v += d;
       }
     }
-    const sunlight = ctx.createLinearGradient(ox - 105 * scale, oy, ox + 90 * scale, oy + 110 * scale);
-    sunlight.addColorStop(0, '#fff9deaa');
-    sunlight.addColorStop(1, '#f9b79a05');
     poly(
       [
         [0, 7, 0.1],
@@ -550,7 +521,7 @@ export function createScene(canvas, activate, showMarkers) {
         [71, 116, 0.1],
         [94, 84, 0.1],
       ],
-      sunlight,
+      ['#fff9deaa', '#fff9de65', '#f9b79a05', '#f9b79a05'],
     );
     for (const pos of [16, 33, 50])
       line(
@@ -581,16 +552,9 @@ export function createScene(canvas, activate, showMarkers) {
       ],
       '#9177a6',
     );
-    const logoPoint = iso(65, 1, 51);
-    ctx.save();
-    ctx.translate(...logoPoint);
-    ctx.transform(1, 0.51, 0, 1, 0, 0);
-    ctx.font = `700 ${4.8 * scale}px system-ui`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#fff1e7';
-    ctx.fillText((game?.name || options.previewName || 'Xưởng Mây').toUpperCase().slice(0, 13), 0, 0);
-    ctx.restore();
+    const name = Array.from((game?.name || options.previewName || 'Xưởng Mây').toUpperCase());
+    const shortName = name.length > 13 ? [...name.slice(0, 12), '…'] : name;
+    sign(shortName.join(''), 65, 1, 51, 27, Math.min(4.8, 46 / shortName.length));
 
     const objects = [];
     const add = (order, draw) => objects.push({ order, draw });
@@ -672,7 +636,7 @@ export function createScene(canvas, activate, showMarkers) {
     pending = 0;
     if (!width || !height) return;
     time = now / 1000;
-    ctx.clearRect(0, 0, width, height);
+    signs.length = 0;
     hit = [];
     const level = game?.office ?? 0;
     const isFounding = options.mode === 'founding';
@@ -695,6 +659,7 @@ export function createScene(canvas, activate, showMarkers) {
       scale = Math.min((fieldWidth * 0.94) / spanX, fieldHeight / spanY) * zoom;
       ox = fieldWidth * 0.5 - (33 + level * 6) * scale * 0.5;
       oy = upper + (fieldHeight - spanY * scale) / 2 + 69 * scale;
+      painter.begin(scale, ox, oy);
       oval(92 + level * 15, 73 + level * 12, -24, 128 + level * 24, 43, '#3f315553');
       office();
       const staffCount = game?.staff.length ?? 0;
@@ -713,6 +678,7 @@ export function createScene(canvas, activate, showMarkers) {
         height * (narrow && open ? 0.34 : (options.district ?? level) === 0 ? 0.42 : 0.49) -
         ((centerX + centerY) * 0.51 - 18) * scale +
         cameraY;
+      painter.begin(scale, ox, oy);
       hit = drawCity({
         box,
         oval,
@@ -724,10 +690,11 @@ export function createScene(canvas, activate, showMarkers) {
         height,
         game,
         selected: options.selectedPlace,
-        district: options.district,
       }).map((marker) => ({ ...marker, action: 'building', id: marker.key }));
       showMarkers(hit);
     }
+    painter.render();
+    renderSigns();
   }
 
   function requestDraw() {
@@ -738,9 +705,7 @@ export function createScene(canvas, activate, showMarkers) {
     width = w;
     height = h;
     const density = Math.min(devicePixelRatio || 1, 2);
-    canvas.width = Math.round(w * density);
-    canvas.height = Math.round(h * density);
-    ctx.setTransform(density, 0, 0, density, 0, 0);
+    if (w && h) painter.resize(w, h, density);
     requestDraw();
   }
   function targetAt(event) {

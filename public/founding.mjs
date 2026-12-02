@@ -1,11 +1,10 @@
-import { DOMAIN_SUFFIXES, MODELS, SECTORS, SPECIALTIES, domainLabel } from './catalog.mjs';
-import { esc, icon, money } from './ui.mjs';
+import { MODELS, SECTORS, SPECIALTIES } from './catalog.mjs';
+import { icon, money } from './ui.mjs';
 
 export function createFounding(screen, { submit, cancel, changeName, restore }) {
   let sector = 'tech';
   let form;
   let submitting = false;
-  let editedDomain = false;
 
   function selectSector(next) {
     sector = next;
@@ -40,10 +39,10 @@ export function createFounding(screen, { submit, cancel, changeName, restore }) 
           <label>Mô hình<select name="model">${models}</select></label>
           <label>CEO<input name="founder" autocomplete="given-name" minlength="2" maxlength="25" placeholder="Tên của bạn" required></label>
           <label>Công ty<input name="name" autocomplete="organization" minlength="2" maxlength="28" placeholder="Xưởng Mây" required></label>
-          <label>Tên miền<span class="domain-input">
-            <input aria-label="Tên miền trong game" name="webName" autocomplete="off" spellcheck="false" maxlength="32" placeholder="xuong-may" required>
-            <select name="suffix" aria-label="Đuôi tên miền">${DOMAIN_SUFFIXES.map((value) => `<option>${value}</option>`).join('')}</select>
-          </span></label>
+        </div>
+        <div class="founder-path" role="group" aria-label="Cách khởi nghiệp">
+          <label><input type="radio" name="launchMode" value="solo" checked>${icon('person')}<span><b>Tự khởi nghiệp</b><small>Tự điều hành từ ngày đầu</small></span></label>
+          <label><input type="radio" name="launchMode" value="team">${icon('users')}<span><b>Chơi cùng bạn bè</b><small>Tạo hoặc tham gia dự án chung</small></span></label>
         </div>
         ${hasCompany ? '<label class="replace-save"><input type="checkbox" name="replace" required>Thay thế công ty đang chơi</label>' : ''}
         <p class="form-error" data-found-error role="alert" hidden></p>
@@ -74,11 +73,7 @@ export function createFounding(screen, { submit, cancel, changeName, restore }) 
 
   screen.addEventListener('input', ({ target }) => {
     if (target.form !== form) return;
-    if (target.name === 'name') {
-      if (!editedDomain) form.elements.webName.value = domainLabel(target.value);
-      changeName(target.value.trim());
-    }
-    if (target.name === 'webName') editedDomain = true;
+    if (target.name === 'name') changeName(target.value.trim());
     if (target.name === 'model') showCapital();
   });
 
@@ -89,13 +84,6 @@ export function createFounding(screen, { submit, cancel, changeName, restore }) 
     const message = form.querySelector('[data-found-error]');
     const action = form.querySelector('[type="submit"]');
     const fields = Object.fromEntries(new FormData(form));
-    fields.webName = fields.webName.trim().toLowerCase();
-    if (!/^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$/.test(fields.webName)) {
-      message.textContent = 'Dùng chữ thường, chữ số và dấu gạch ngang ở giữa.';
-      message.hidden = false;
-      form.elements.webName.focus();
-      return;
-    }
     submitting = true;
     action.disabled = true;
     message.hidden = true;
@@ -110,7 +98,6 @@ export function createFounding(screen, { submit, cancel, changeName, restore }) 
 
   return {
     open(hasCompany) {
-      editedDomain = false;
       render(hasCompany);
     },
   };

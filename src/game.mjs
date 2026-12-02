@@ -2,7 +2,6 @@ import {
   CANDIDATES,
   CITY,
   COMPANY_COLORS,
-  DOMAIN_SUFFIXES,
   EQUIPMENT,
   MODELS,
   OFFICES,
@@ -12,7 +11,7 @@ import {
   TALENTS,
   companyFocus,
   contractFor,
-  domainLabel,
+  ROLES,
 } from '../public/catalog.mjs';
 
 export class RuleError extends Error {}
@@ -42,8 +41,7 @@ export function createCompany({
   sector,
   model,
   specialty = null,
-  webName,
-  suffix = '.vn',
+  launchMode = 'solo',
   color = 'lilac',
   demo = false,
 }) {
@@ -63,22 +61,17 @@ export function createCompany({
     specialty === null || SPECIALTIES[sector].some(({ id }) => id === specialty),
     'Chọn một ngách thuộc lĩnh vực đã chọn.',
   );
-  requireRule(DOMAIN_SUFFIXES.includes(suffix), 'Đuôi tên miền không có trong game.');
+  requireRule(['solo', 'team'].includes(launchMode), 'Hãy chọn cách khởi nghiệp.');
   requireRule(Object.hasOwn(COMPANY_COLORS, color), 'Màu nhận diện không hợp lệ.');
-  const slug = webName === undefined ? domainLabel(name) || 'khoi-pho' : webName;
-  requireRule(
-    typeof slug === 'string' && /^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$/.test(slug),
-    'Tên miền cần 1–32 chữ thường, chữ số hoặc dấu gạch ngang ở giữa.',
-  );
   const focus = companyFocus(sector, specialty);
   const game = {
-    version: 2,
+    version: 3,
     revision: 0,
     name: name.trim(),
     sector,
     model,
     specialty,
-    domain: slug + suffix,
+    launchMode,
     color,
     demo,
     day: 1,
@@ -104,7 +97,9 @@ export function createCompany({
     violations: 0,
     debt: 0,
     wagesAccrued: {},
-    interviews: [],
+    jobPosts: [],
+    applications: [],
+    outreach: {},
     projects: [],
     directOffers: [],
     lastNetwork: 0,
@@ -142,6 +137,17 @@ export function restoreGame(game) {
       }
     }
     game.version = 2;
+  }
+  if (game.version === 2) {
+    game.launchMode = 'solo';
+    game.jobPosts = [];
+    game.applications = (game.interviews ?? [])
+      .filter((id) => !game.staff.some((worker) => worker.id === id))
+      .map((id) => ({ id, jobId: null, day: game.day, status: 'interviewed' }));
+    game.outreach = {};
+    delete game.interviews;
+    delete game.domain;
+    game.version = 3;
   }
   return game;
 }
@@ -235,6 +241,7 @@ function offerForecast(game, offer) {
   return {
     ...offer,
     deposit: Math.round(offer.reward / 4),
+    contact: game.outreach[offer.id] ?? null,
     forecast: capacity > 0 ? Math.ceil(offer.work / capacity) : null,
   };
 }
@@ -301,19 +308,53 @@ function runPayroll(game) {
   for (const worker of game.staff) worker.weeklyOvertime = 0;
 }
 
+const findCandidate = (id) => CANDIDATES.find((person) => person.id === id);
+const applicationFor = (game, id) => game.applications.find((item) => item.id === id);
+
+function interviewApplication(game, application, who) {
+  application.status = 'interviewed';
+  log(game, `${who} đã phỏng vấn ${findCandidate(application.id).name}.`);
+}
+
+function deliverReplies(game) {
+  for (const offer of getMarket(game)) {
+    const contact = game.outreach[offer.id];
+    if (contact?.status !== 'pending' || game.day < contact.replyDay || offer.locked) continue;
+    contact.status = 'ready';
+    log(game, `${PARTNERS[offer.partner].name} đã gửi hợp đồng «${offer.title}» để ký.`);
+  }
+  for (const job of game.jobPosts) {
+    if (job.status !== 'open' || game.day <= job.day) continue;
+    if (game.day > job.closes) {
+      job.status = 'closed';
+      continue;
+    }
+    const candidate = CANDIDATES.find((person) =>
+      person.role === job.role &&
+      person.salary <= job.salary &&
+      !game.staff.some(({ id }) => id === person.id) &&
+      !applicationFor(game, person.id),
+    );
+    if (!candidate) continue;
+    game.applications.push({ id: candidate.id, jobId: job.id, day: game.day, status: 'applied' });
+    log(game, `${candidate.name} ứng tuyển vị trí ${job.title}.`);
+  }
+  const retained = new Set(game.applications.map(({ jobId }) => jobId));
+  game.jobPosts = game.jobPosts.filter((job) =>
+    job.status === 'open' || retained.has(job.id) || game.day - job.closes <= 7,
+  );
+}
+
 function endDay(game) {
   const previous = game.reputation;
   const hasLead = game.staff.some((worker) => worker.role === 'lead');
   const hr = game.policy.hrAuto && game.staff.find((worker) => worker.role === 'hr');
   let interviewHours = 0;
   if (hr) {
-    const candidate = CANDIDATES.find(
-      (person) => !game.interviews.includes(person.id) && !game.staff.some(({ id }) => id === person.id),
-    );
-    if (candidate) {
+    const application = game.applications.find(({ status }) => status === 'applied');
+    if (application && hr.energy > 25 && hr.restDay !== game.day) {
       interviewHours = 2;
-      game.interviews.push(candidate.id);
-      log(game, `HR đã phỏng vấn ${candidate.name}.`);
+      interviewApplication(game, application, 'HR');
     }
   }
 
@@ -419,19 +460,36 @@ function endDay(game) {
   }
   game.day++;
   game.founderHours = 0;
+  deliverReplies(game);
 }
 
 const actions = {
   advance(game) {
     endDay(game);
   },
-  accept(game, { id }) {
+  contact(game, { id, channel }) {
     const offer = getMarket(game).find((item) => item.id === id);
-    requireRule(offer && !offer.locked, 'Hợp đồng này chưa thể nhận.');
+    requireRule(offer && !offer.locked, 'Đối tác hiện chưa nhận liên hệ cho hồ sơ này.');
+    requireRule(['email', 'visit'].includes(channel), 'Hãy chọn cách liên hệ.');
+    requireRule(!game.outreach[id], 'Bạn đã liên hệ về hợp đồng này.');
+    const visit = channel === 'visit';
+    useFounderTime(game, visit ? 2 : 1);
+    const replyDay = game.day + (visit ? 1 : 2);
+    game.outreach[id] = { status: 'pending', channel, replyDay };
+    log(game, `${visit ? 'Đã gặp' : 'Đã gửi thư cho'} ${PARTNERS[offer.partner].name}. Dự kiến có phản hồi ngày ${replyDay}.`);
+  },
+  accept(game, { id, preparedDay }) {
+    const offer = getMarket(game).find((item) => item.id === id);
+    requireRule(offer && !offer.locked, 'Hợp đồng này chưa thể ký.');
+    requireRule(game.outreach[id]?.status === 'ready', 'Hãy liên hệ đối tác và chờ họ gửi hợp đồng.');
+    requireRule(preparedDay === undefined || preparedDay === game.day, 'Ngày làm việc đã đổi. Hãy mở lại hợp đồng để kiểm tra hạn bàn giao.');
     requireRule(
       openProjects(game).length < OFFICES[game.office].capacity,
       'Đã đạt số dự án đồng thời của văn phòng.',
     );
+    for (const related of getMarket(game).filter(({ partner }) => partner === offer.partner)) {
+      delete game.outreach[related.id];
+    }
     startProject(game, offer);
     game.directOffers = game.directOffers.filter((item) => item.partner !== offer.partner);
   },
@@ -453,19 +511,29 @@ const actions = {
     game.reputation = bound(game.reputation + 1);
     log(game, `${PARTNERS[base.partner].name} gửi một cơ hội hợp tác qua giới thiệu.`);
   },
+  postJob(game, { role, salary, title }) {
+    requireRule(Object.hasOwn(ROLES, role), 'Chọn vị trí tuyển dụng hợp lệ.');
+    requireRule(Number.isInteger(salary) && salary >= 5000 && salary <= 30_000, 'Ngân sách lương cần từ 5 đến 30 triệu mỗi tuần.');
+    requireRule(typeof title === 'string' && title.trim().length >= 2 && title.trim().length <= 55, 'Tên vị trí cần từ 2 đến 55 ký tự.');
+    requireRule(!game.jobPosts.some((job) => job.role === role && job.status === 'open'), 'Đã có tin đang mở cho nhóm vị trí này.');
+    useFounderTime(game, 1);
+    game.jobPosts.unshift({ id: game.nextEvent, role, salary, title: title.trim(), day: game.day, closes: game.day + 4, status: 'open' });
+    log(game, `Đã đăng tin tuyển ${title.trim()}. Hồ sơ có thể về từ ngày mai.`);
+  },
   interview(game, { id }) {
-    requireRule(
-      CANDIDATES.some((person) => person.id === id) && !game.interviews.includes(id),
-      'Ứng viên đã phỏng vấn hoặc không có trong hồ sơ.',
-    );
+    const application = applicationFor(game, id);
+    requireRule(application?.status === 'applied', 'Ứng viên chưa nộp hồ sơ hoặc đã phỏng vấn.');
     useFounderTime(game, 2);
-    game.interviews.push(id);
-    log(game, `CEO đã phỏng vấn ${CANDIDATES.find((person) => person.id === id).name}.`);
+    interviewApplication(game, application, 'CEO');
   },
   hire(game, { id }) {
-    const person = CANDIDATES.find((candidate) => candidate.id === id);
-    requireRule(person && game.interviews.includes(id), 'Cần hoàn thành phỏng vấn trước khi tuyển.');
+    const person = findCandidate(id);
+    const application = applicationFor(game, id);
+    requireRule(person && application?.status === 'interviewed', 'Cần hoàn thành phỏng vấn trước khi tuyển.');
     recruit(game, person);
+    application.status = 'hired';
+    const job = game.jobPosts.find(({ id }) => id === application.jobId);
+    if (job?.status === 'open') job.status = 'filled';
   },
   assign(game, { workerId, targetId }) {
     const worker = allWorkers(game).find(({ id }) => id === workerId);

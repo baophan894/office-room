@@ -93,7 +93,6 @@ export function companyFocus(sector, specialty) {
   return SPECIALTIES[sector]?.find(({ id }) => id === specialty) ?? SECTORS[sector];
 }
 
-export const DOMAIN_SUFFIXES = ['.vn', '.com', '.io', '.studio'];
 export const COMPANY_COLORS = {
   lilac: { name: 'Tím pastel', hex: '#9d82c6' },
   mint: { name: 'Xanh ngọc', hex: '#54b69a' },
@@ -102,17 +101,6 @@ export const COMPANY_COLORS = {
   blue: { name: 'Xanh lam', hex: '#73aabd' },
 };
 
-export function domainLabel(name) {
-  return name
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .replaceAll('đ', 'd')
-    .trim()
-    .replace(/[^a-z0-9]+/g, '-')
-    .slice(0, 32)
-    .replace(/^-+|-+$/g, '');
-}
 
 export const MODELS = {
   service: {
@@ -386,6 +374,7 @@ export const CITY = [
 ];
 
 export const COOP_PROJECTS = {
+  starter: { title: 'Dự án chung Phố Khởi Nghiệp', district: 0, work: 26, reward: 31_200 },
   creative: { title: 'Hạ tầng cho Phố Sáng Tạo', district: 1, work: 54, reward: 54_000 },
   central: { title: 'Cổng dữ liệu Trung Tâm', district: 2, work: 84, reward: 100_800 },
   waterfront: { title: 'Mạng vận hành Vịnh Mây', district: 3, work: 112, reward: 156_800 },

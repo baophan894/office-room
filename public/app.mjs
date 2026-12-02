@@ -1,5 +1,6 @@
 import { CITY, OFFICES } from './catalog.mjs';
 import { deskPanel, vacantDesk } from './context.mjs';
+import { createDocuments } from './documents.mjs';
 import { createFounding } from './founding.mjs';
 import { getPanel } from './panels.mjs';
 import { placePanel } from './place.mjs';
@@ -26,6 +27,12 @@ let busy = false,
   toastTimer,
   focusReturn;
 const scene = createScene($('#scene'), onEntity, positionMarkers);
+const documentViewer = $('#document-viewer');
+const documents = createDocuments(documentViewer, {
+  getGame: () => game,
+  commit: (fields) => post('action', fields),
+  pause: () => setSpeed(0),
+});
 
 for (const element of document.querySelectorAll('[data-icon]'))
   element.innerHTML = icon(element.dataset.icon);
@@ -33,7 +40,10 @@ for (const element of document.querySelectorAll('[data-icon]'))
 const founding = createFounding(founderScreen, {
   submit: async (fields) => {
     const error = await post('company', fields);
-    if (!error) enterOffice();
+    if (!error) {
+      enterOffice();
+      if (fields.launchMode === 'team') openPanel('coop');
+    }
     return error;
   },
   cancel: () => {
@@ -407,6 +417,9 @@ document.addEventListener('click', async (event) => {
   if ('retry' in data) return readState();
   if ('restoreBack' in data) return hasSave() ? enterOffice() : begin();
   if (mode !== 'play') return;
+  if (data.cv) return documents.cv(data.cv, button);
+  if (data.contact) return documents.contact(data.contact, button);
+  if (data.sign) return documents.sign(data.sign, button);
   if (data.entity) return onEntity(data.entity, data.index);
   if (data.view) return switchView(data.view);
   if (data.panel) return openPanel(data.panel, data.index);
@@ -460,6 +473,17 @@ document.addEventListener('submit', async (event) => {
       message.textContent = error;
       message.hidden = false;
     }
+  } else if (form.dataset.form === 'post-job') {
+    if (busy) return;
+    const submit = form.querySelector('button[type=submit]');
+    submit.disabled = true;
+    const error = await post('action', { type: 'postJob', ...fields, salary: Number(fields.salary) });
+    submit.disabled = false;
+    if (error && form.isConnected) {
+      const message = form.querySelector('[data-form-error]');
+      message.textContent = error;
+      message.hidden = false;
+    } else if (!error) toast(game.log[0].text);
   } else if (form.dataset.form === 'room') {
     await submitAction('room', { type: 'join', code: fields.code });
   } else if (form.dataset.form === 'room-create') {
@@ -483,6 +507,7 @@ document.addEventListener('change', ({ target }) => {
     });
 });
 document.addEventListener('keydown', (event) => {
+  if (documentViewer.open) return;
   if (event.key === 'Escape') {
     const popover = document.querySelector('.game-popover[open]');
     if (popover) {

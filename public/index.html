@@ -14,6 +14,8 @@
     <main class="game" data-mode="boot" data-view="office" aria-label="Khởi Phố">
       <div class="world">
         <canvas id="scene" aria-label="Không gian chơi isometric"></canvas>
+        <div class="scene-signs" aria-hidden="true"></div>
+        <p class="scene-unavailable" role="status" hidden>Cần trình duyệt hỗ trợ WebGL 2 để hiển thị văn phòng và thành phố.</p>
       </div>
 
       <section id="boot" class="boot" aria-live="polite">
@@ -142,6 +144,17 @@
       </div>
     </main>
 
+    <dialog id="document-viewer" class="document-viewer" aria-labelledby="document-title">
+      <header class="document-toolbar">
+        <h2 id="document-title"></h2>
+        <button type="button" class="icon-button" data-doc-close aria-label="Đóng tài liệu" autofocus>
+          <span data-icon="x"></span>
+        </button>
+      </header>
+      <div class="document-viewport" tabindex="0" aria-label="Nội dung tài liệu"></div>
+      <p class="document-feedback" role="alert" hidden></p>
+      <footer class="document-actions"></footer>
+    </dialog>
     <div id="toast" class="toast" role="status" hidden></div>
   </body>
 </html>

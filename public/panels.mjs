@@ -7,9 +7,10 @@ import {
   PARTNERS,
   ROLES,
   SKILLS,
-  TALENTS,
   companyFocus,
 } from './catalog.mjs';
+import { offerControl } from './documents.mjs';
+import { portrait } from './profiles.mjs';
 import { avatar, button, esc, eventsMarkup, icon, ik, label, money, num, pad, progress } from './ui.mjs';
 
 const partnerMark = (partner) =>
@@ -32,7 +33,7 @@ function contracts(game, partner) {
     .sort((a, b) => Number(a.locked) - Number(b.locked))
     .map((offer) => {
       const partner = PARTNERS[offer.partner];
-      return `<article class="offer-row ${offer.locked ? 'locked' : ''}">${partnerMark(partner)}<div class="row-content"><h4>${esc(offer.title)}</h4><p>${partner.name} · ${offer.source}</p><div class="tag-row">${label(`${offer.days} ngày`)}${label(`${num(offer.work)} điểm việc`)}${offer.locked ? label(`Cần ${offer.minimum} danh tiếng`) : ''}</div></div><div class="row-actions"><strong>${money(offer.reward)}</strong>${button(offer.locked ? 'Đã khóa' : 'Ký hợp đồng', { action: 'accept', data: { id: offer.id }, variant: offer.locked ? 'subtle' : 'secondary', disabled: offer.locked })}</div></article>`;
+      return `<article class="offer-row ${offer.locked ? 'locked' : ''}">${partnerMark(partner)}<div class="row-content"><h4>${esc(offer.title)}</h4><p>${partner.name} · ${offer.source}</p><div class="tag-row">${label(`${offer.days} ngày`)}${label(`${num(offer.work)} điểm việc`)}${offer.locked ? label(`Cần ${offer.minimum} danh tiếng`) : ''}</div></div><div class="row-actions"><strong>${money(offer.reward)}</strong>${offerControl(offer)}</div></article>`;
     })
     .join('');
   const active = projects
@@ -75,26 +76,28 @@ function team(game) {
 }
 
 function recruit(game) {
-  const seat = game.staff.length + 1 < OFFICES[game.office].capacity;
-  const available = CANDIDATES.filter((person) => !game.staff.some(({ id }) => id === person.id));
-  return (
-    sub(
-      `CEO cần 2 giờ để phỏng vấn một ứng viên. Hiện còn ${8 - game.founderHours} giờ và ${OFFICES[game.office].capacity - game.staff.length - 1} chỗ làm việc.`,
-    ) +
-    section(
-      'Hồ sơ ứng viên',
-      available
-        .map((person) => {
-          const interviewed = game.interviews.includes(person.id);
-          const criteria = Object.entries(person.skills)
-            .sort((a, b) => b[1] - a[1])
-            .slice(0, interviewed ? 5 : 2);
-          return `<article class="offer-row">${avatar(person.name, person.color)}<div class="row-content"><h4>${person.name}</h4><p>${ROLES[person.role]} · ${person.trait}${interviewed ? ` · ${TALENTS[person.talent].name}` : ''}</p><div class="tag-row">${criteria.map(([skill, score]) => label(`${SKILLS[skill]} ${score}`)).join('')}</div></div><div class="row-actions"><strong>${money(person.salary)}/tuần</strong>${button(interviewed ? 'Tuyển' : 'Phỏng vấn', { action: interviewed ? 'hire' : 'interview', data: { id: person.id }, icon: interviewed ? 'check' : 'interview', disabled: interviewed ? !seat || game.cash - game.debt < Math.round(person.salary / 3) : game.founderHours > 6 })}</div></article>`;
-        })
-        .join('') || empty('Bạn đã tuyển toàn bộ ứng viên hiện có.'),
-      button('Đội ngũ', { panel: 'team', icon: 'users' }),
-    )
-  );
+  const active = game.jobPosts.filter(({ status }) => status === 'open');
+  const inbox = [...game.applications].reverse().map((application) => {
+    const person = CANDIDATES.find(({ id }) => id === application.id);
+    const job = game.jobPosts.find(({ id }) => id === application.jobId);
+    if (!person) return '';
+    const state = { applied: 'Hồ sơ mới', interviewed: 'Đã phỏng vấn', hired: 'Đã tuyển' }[application.status];
+    return `<button type="button" class="application-row" data-cv="${person.id}">
+      ${portrait(person)}<span class="application-person"><b>${person.name}</b><small>${esc(job?.title ?? ROLES[person.role])}</small>
+      <small>${state} · Ngày ${application.day}</small></span><span class="application-view">Xem CV ${icon('caret-right')}</span></button>`;
+  }).join('');
+  const form = `<form class="recruit-form" data-form="post-job">
+    <label>Tên vị trí<input name="title" maxlength="55" minlength="2" placeholder="VD Lập trình viên frontend" required></label>
+    <div><label>Nhóm vị trí<select name="role">${Object.entries(ROLES).map(([value, name]) =>
+      `<option value="${value}" ${active.some((job) => job.role === value) ? 'disabled' : ''}>${name}</option>`).join('')}</select></label>
+    <label>Ngân sách / tuần<select name="salary">${[5000, 6000, 7500, 9000, 11_000, 15_000].map((salary) =>
+      `<option value="${salary}" ${salary === 9000 ? 'selected' : ''}>${money(salary)}</option>`).join('')}</select></label></div>
+    <p class="form-error" data-form-error role="alert" hidden></p>
+    <button type="submit" class="button primary" ${active.length >= Object.keys(ROLES).length || game.founderHours >= 8 ? 'disabled' : ''}>${icon('plus')}Đăng tin · 1 giờ</button>
+  </form>`;
+  const jobs = active.map((job) => `<article class="job-entry"><div><b>${esc(job.title)}</b><small>${ROLES[job.role]} · Tối đa ${money(job.salary)}/tuần</small></div>${label(`Đến ngày ${job.closes}`, 'success')}</article>`).join('');
+  return section('Bảng tuyển dụng', form + jobs, label(`${active.length} tin đang mở`)) +
+    section('Hộp thư ứng viên', inbox || empty(active.length ? 'Đang chờ ứng viên. Qua ngày để kiểm tra hồ sơ mới.' : 'Đăng tin để ứng viên gửi CV.'), label(`${game.applications.filter(({ status }) => status === 'applied').length} hồ sơ mới`));
 }
 
 function policy(game) {
@@ -220,13 +223,9 @@ function district(game, index) {
     (neighborhood
       ? section('Đối tác', neighborhood, button('Xem hợp đồng', { panel: 'contracts', icon: 'briefcase' }))
       : '') +
-    (index >= 1
-      ? section(
-          'Liên minh startup',
-          sub('Góp giờ làm cùng công ty khác để hoàn thành một dự án thành phố.'),
-          button('Vào Co-op', { panel: 'coop', icon: 'network' }),
-        )
-      : '')
+    section('Liên minh startup', sub('Góp giờ làm cùng công ty khác để hoàn thành dự án chung.'),
+      button('Vào Co-op', { panel: 'coop', icon: 'network' }),
+    )
   );
 }
 
@@ -275,11 +274,6 @@ function coop(game, room) {
       <div class="cta-row">${primary}${button('Rời phòng', { room: 'leave', icon: 'sign-out', disabled: finished && mine.contribution > 0 && !mine.claimed, data: { confirmLeave: !finished && mine.contribution > 0 } })}</div>
       ${finished ? '' : sub(room.members.length < 2 ? 'Gửi mã mời cho công ty khác trên cùng máy chủ.' : room.open ? 'Mỗi công ty được góp một lần trong ngày.' : 'Phòng đã khóa, thành viên hiện tại vẫn có thể góp công.')}`;
   }
-  if (game.reputation < 19)
-    return empty(
-      `${ik('lock', 'quick-icon people')}<b>Mở tại Quận Sáng Tạo</b><p>Cần 19 điểm danh tiếng.</p>${progress(game.reputation, 19, 'Danh tiếng để mở co-op')}`,
-    );
-
   const choices = Object.entries(COOP_PROJECTS)
     .map(([key, project]) => {
       const { unlock } = CITY[project.district];
@@ -300,10 +294,10 @@ function coop(game, room) {
 
 function guide() {
   return `<div class="guide-list">
-    <article>${ik('briefcase', 'quick-icon money')}<div><h4>1. Kiếm hợp đồng</h4><p>Chọn dự án trong chợ hoặc dành 2 giờ của CEO để lấy cơ hội giới thiệu. Dự án đầu tiên được giao cho CEO nếu đang rảnh.</p></div></article>
+    <article>${ik('briefcase', 'quick-icon money')}<div><h4>1. Kiếm hợp đồng</h4><p>Chọn cơ hội trong chợ, liên hệ đối tác rồi qua ngày để nhận phản hồi. Mở hợp đồng và ký khi hai bên đã sẵn sàng.</p></div></article>
     <article>${ik('sun', 'quick-icon rep')}<div><h4>2. Qua ngày mới để làm việc</h4><p>Trong Đội ngũ, chọn việc cho từng người. Mỗi lần qua ngày sẽ tính tiến độ, lương, năng lượng và tinh thần.</p></div></article>
-    <article>${ik('users', 'quick-icon people')}<div><h4>3. Xây đội và nâng cấp</h4><p>Phỏng vấn trước khi tuyển. HR hỗ trợ phỏng vấn, trưởng nhóm hỗ trợ giao việc và máy tốt hơn tăng năng suất.</p></div></article>
-    <article>${ik('city', 'quick-icon legal')}<div><h4>4. Ra thành phố</h4><p>Hoàn thành dự án đúng hạn để tăng danh tiếng, mở đối tác, chuyển trụ sở và chơi co-op.</p></div></article>
+    <article>${ik('users', 'quick-icon people')}<div><h4>3. Xây đội và nâng cấp</h4><p>Đăng tin, chờ hồ sơ, đọc CV rồi phỏng vấn. HR hỗ trợ phỏng vấn, trưởng nhóm hỗ trợ giao việc và máy tốt hơn tăng năng suất.</p></div></article>
+    <article>${ik('city', 'quick-icon legal')}<div><h4>4. Ra thành phố</h4><p>Chơi co-op từ ngày đầu. Hoàn thành dự án đúng hạn để mở thêm đối tác, khu vực và dự án chung.</p></div></article>
   </div>`;
 }
 
@@ -317,7 +311,7 @@ export function getPanel(name, game, room, index) {
     upgrades: ['Nâng cấp công ty', 'Văn phòng', () => upgrades(game)],
     product: ['Xưởng sản phẩm', 'Công ty', () => product(game)],
     district: ['Khu vực thành phố', 'Thành phố', () => district(game, Number(index))],
-    coop: ['Co-op', 'Thành phố', () => coop(game, room)],
+    coop: ['Co-op', 'Dự án chung', () => coop(game, room)],
     log: ['Nhật ký công ty', 'Điều hành', () => eventsMarkup(game.log)],
     guide: ['Hướng dẫn chơi', 'Khởi Phố', guide],
   };

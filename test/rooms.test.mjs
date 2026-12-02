@@ -1,13 +1,19 @@
 import assert from 'node:assert/strict';
-import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { applyAction, demoCompany, RuleError } from '../src/game.mjs';
+import { applyAction, createCompany, demoCompany, RuleError } from '../src/game.mjs';
 import { handleRoom, roomFor } from '../src/rooms.mjs';
 
-function setup(context) {
-  const db = new DatabaseSync(':memory:');
-  context.after(() => db.close());
-  db.exec('CREATE TABLE rooms (code TEXT PRIMARY KEY, data TEXT NOT NULL)');
+function store() {
+  const rooms = new Map();
+  return { rooms: {
+    read: (id) => structuredClone(rooms.get(id)),
+    write: (id, room) => rooms.set(id, structuredClone(room)),
+    remove: (id) => rooms.delete(id),
+  } };
+}
+
+async function setup() {
+  const db = store();
   const host = demoCompany();
   const guest = demoCompany();
   for (let index = 0; index < 3; index++) {
@@ -16,82 +22,98 @@ function setup(context) {
   }
   const act = (company, type, data) =>
     handleRoom(db, company === host ? 'host' : 'guest', company, { type, ...data });
-  act(host, 'create');
-  act(guest, 'join', { code: host.roomCode });
+  await act(host, 'create');
+  await act(guest, 'join', { code: host.roomCode });
   return { db, host, guest, act, code: host.roomCode };
 }
 
-test('independent companies contribute to the same project and receive each payment exactly once', (context) => {
-  const { db, host, guest, act, code } = setup(context);
-  act(host, 'contribute');
-  assert.throws(() => act(host, 'contribute'), RuleError);
-  act(guest, 'contribute');
+test('independent companies contribute to the same project and receive each payment exactly once', async () => {
+  const { db, host, guest, act, code } = await setup();
+  await act(host, 'contribute');
+  await assert.rejects(() => act(host, 'contribute'), RuleError);
+  await act(guest, 'contribute');
   const get = () => roomFor(db, code, 'guest');
-  assert.equal(get().members.length, 2);
-  assert.ok(!('id' in get().members[0]));
-  while (get().progress < get().work) {
+  assert.equal((await get()).members.length, 2);
+  assert.ok(!('id' in (await get()).members[0]));
+  while ((await get()).progress < (await get()).work) {
     for (const game of [host, guest]) {
-      if (get().progress >= get().work) break;
+      if ((await get()).progress >= (await get()).work) break;
       applyAction(game, { type: 'advance' });
-      act(game, 'contribute');
+      await act(game, 'contribute');
     }
   }
   const previous = host.cash + guest.cash;
-  act(host, 'claim');
-  act(guest, 'claim');
-  assert.equal(host.cash + guest.cash - previous, get().reward);
-  assert.throws(() => act(host, 'claim'), RuleError);
+  await act(host, 'claim');
+  await act(guest, 'claim');
+  assert.equal(host.cash + guest.cash - previous, (await get()).reward);
+  await assert.rejects(() => act(host, 'claim'), RuleError);
 });
 
-test('leaving an active room withdraws only the departing contribution and transfers host', (context) => {
-  const { db, host, guest, act, code } = setup(context);
-  act(host, 'contribute');
-  act(guest, 'contribute');
+test('leaving an active room withdraws only the departing contribution and transfers host', async () => {
+  const { db, host, guest, act, code } = await setup();
+  await act(host, 'contribute');
+  await act(guest, 'contribute');
   const get = () => roomFor(db, code, 'guest');
-  assert.throws(() => act(host, 'leave'), RuleError);
-  act(host, 'leave', { confirmLeave: true });
+  await assert.rejects(() => act(host, 'leave'), RuleError);
+  await act(host, 'leave', { confirmLeave: true });
   assert.equal(host.roomCode, null);
-  assert.equal(get().progress, get().members[0].contribution);
-  assert.ok(get().members[0].host);
+  assert.equal((await get()).progress, (await get()).members[0].contribution);
+  assert.ok((await get()).members[0].host);
 });
 
-test('room host owns admission and can remove a guest without consuming another slot', (context) => {
-  const { db, host, guest, act, code } = setup(context);
+test('room host owns admission and can remove a guest without consuming another slot', async () => {
+  const { db, host, guest, act, code } = await setup();
   const third = demoCompany();
   third.reputation = 19;
-  assert.throws(() => act(guest, 'setJoining', { open: false }), RuleError);
-  act(host, 'setJoining', { open: false });
-  assert.throws(() => handleRoom(db, 'third', third, { type: 'join', code }), RuleError);
-  act(guest, 'contribute');
-  const before = roomFor(db, code, 'host');
+  await assert.rejects(() => act(guest, 'setJoining', { open: false }), RuleError);
+  await act(host, 'setJoining', { open: false });
+  await assert.rejects(() => handleRoom(db, 'third', third, { type: 'join', code }), RuleError);
+  await act(guest, 'contribute');
+  const before = await roomFor(db, code, 'host');
   const slot = before.members.find((worker) => !worker.host).slot;
-  assert.throws(() => act(host, 'remove', { slot }), RuleError);
-  handleRoom(db, 'host', host, { type: 'remove', slot, confirmRemove: true }, (removed) => {
+  await assert.rejects(() => act(host, 'remove', { slot }), RuleError);
+  await handleRoom(db, 'host', host, { type: 'remove', slot, confirmRemove: true }, (removed) => {
     assert.equal(removed, 'guest');
     guest.roomCode = null;
   });
-  const after = roomFor(db, code, 'host');
+  const after = await roomFor(db, code, 'host');
   assert.equal(after.progress, 0);
   assert.equal(after.members.length, 1);
   assert.equal(guest.roomCode, null);
-  act(host, 'setJoining', { open: true });
-  handleRoom(db, 'third', third, { type: 'join', code });
-  assert.notEqual(roomFor(db, code, 'third').members.find((item) => item.you).slot, slot);
+  await act(host, 'setJoining', { open: true });
+  await handleRoom(db, 'third', third, { type: 'join', code });
+  assert.notEqual((await roomFor(db, code, 'third')).members.find((item) => item.you).slot, slot);
 });
 
-test('advanced city projects require district reputation on creation and admission', (context) => {
-  const { db } = setup(context);
+test('advanced city projects require district reputation on creation and admission', async () => {
+  const { db } = await setup();
   const owner = demoCompany();
   const visitor = demoCompany();
   owner.reputation = 19;
   visitor.reputation = 19;
   const create = () => handleRoom(db, 'central-owner', owner, { type: 'create', project: 'central' });
-  assert.throws(create, RuleError);
+  await assert.rejects(create, RuleError);
   owner.reputation = 40;
-  create();
+  await create();
   const enter = () => handleRoom(db, 'central-visitor', visitor, { type: 'join', code: owner.roomCode });
-  assert.throws(enter, RuleError);
+  await assert.rejects(enter, RuleError);
   visitor.reputation = 40;
-  enter();
-  assert.equal(roomFor(db, owner.roomCode, 'central-visitor').work, 84);
+  await enter();
+  assert.equal((await roomFor(db, owner.roomCode, 'central-visitor')).work, 84);
+});
+
+
+test('two new founders can create and contribute to a starter room on day one', async () => {
+  const db = store();
+  const company = { name: 'Xưởng Việt', founder: 'Anh', sector: 'tech', model: 'service', launchMode: 'team' };
+  const host = createCompany(company);
+  const guest = createCompany({ ...company, name: 'Xưởng Mộc' });
+  await handleRoom(db, 'host', host, { type: 'create' });
+  await handleRoom(db, 'guest', guest, { type: 'join', code: host.roomCode });
+  await handleRoom(db, 'guest', guest, { type: 'contribute' });
+  const room = await roomFor(db, host.roomCode, 'host');
+  assert.equal(room.project, 'starter');
+  assert.ok(room.progress > 0);
+  assert.equal(guest.founderHours, 4);
+  assert.equal(guest.day, 1);
 });

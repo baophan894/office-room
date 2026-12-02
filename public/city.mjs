@@ -51,7 +51,7 @@ export function cityDistrictCenter(level = 0) {
   return LANDMARKS[level].tile.map((coordinate) => coordinate * PITCH + PLOT / 2);
 }
 
-export function drawCity({ box, oval, poly, line, iso, scale, width, height, game, selected, district = 0 }) {
+export function drawCity({ box, oval, poly, line, iso, scale, width, height, game, selected }) {
   const markers = [];
   const road = '#9d8ba8';
   const roadLine = '#ede1e8bc';
@@ -374,6 +374,22 @@ export function drawCity({ box, oval, poly, line, iso, scale, width, height, gam
     tree(x + 62, y + 61, 0.7);
   }
 
+  function promenade(x, y, theme) {
+    slab(x + 6, y + 6, 58, 58, theme.lawn, 1.7);
+    slab(x + 6, y + 34, 58, 25, '#e5cbbd', 1.8);
+    for (const [u, v] of [[13, 12], [34, 12], [55, 12]]) tree(x + u, y + v, 0.9);
+    for (const u of [12, 53]) {
+      for (const v of [35, 55]) block(x + u, y + v, 1.8, 2, 2, 12, '#e4c8bd', '#b597a3', '#9a8198');
+      block(x + u, y + 34, 13.5, 2.3, 24, 1.6, '#f4dbcc', '#c4a5a6', '#ac929e');
+      lamp(x + u, y + 62);
+    }
+    for (let u = 12; u <= 54; u += 6) {
+      block(x + u, y + 34, 15, 1.7, 24, 0.9, '#e9ccc5', '#c8aab0', '#ad929f');
+    }
+    bench(x + 21, y + 43);
+    bench(x + 40, y + 43);
+  }
+
   function walker(x, y, color) {
     oval(x + 2, y + 1, 0.26, 2.8, 1.2, '#6a536941');
     block(x - 1, y - 0.7, 0.2, 2, 1.5, 3.1, '#94869d', '#78647c', '#635166');
@@ -454,9 +470,11 @@ export function drawCity({ box, oval, poly, line, iso, scale, width, height, gam
       if (game) mark(x, y, h, `partner-${key}`, PARTNERS[key].name, 'partner');
     } else if (site >= 0) {
       building(x, y, { tone: 'lilac', height: 14 + site * 9, w: 41, d: 32, roof: 'roofGarden' });
-    } else if (i === 5 && j === 0) {
+    } else if ((i === 5 && j === 0) || (i === 0 && j === 1)) {
       market(x, y, theme);
-    } else if ((i * 3 + j * 5 + 2) % 9 === 0 || (region === 3 && j === 5)) {
+    } else if (region === 3 && j === 5) {
+      promenade(x, y, theme);
+    } else if ((i * 3 + j * 5 + 2) % 9 === 0) {
       garden(x, y, theme, region >= 2 ? 'plaza' : 'park');
     } else {
       const tones = [
@@ -542,10 +560,18 @@ export function drawCity({ box, oval, poly, line, iso, scale, width, height, gam
       block(p + 3, start - 5, 1.25, 2.5, 2.2, 3.6, '#cbb2c4', '#a695aa', '#8f7b9b');
       block(start - 5, p + 20, 1.25, 2.5, 2.2, 3.6, '#cbb2c4', '#a695aa', '#8f7b9b');
     }
-    const [bx, by] = district === 3 ? [LIMIT - 124, start + 21] : [LIMIT - 222, start + 26];
+    const bx = LIMIT - 222;
+    const by = start + 26;
     block(bx, by, -1.65, 22, 6, 1.8, '#d4ad99', '#ba929c', '#a0819b');
     block(bx + 5, by + 0.65, 0.15, 10, 4.7, 1.8, '#f7e5d8', '#d9bec6', '#bba4bb');
     block(bx + 8, by + 1.2, 2, 6.1, 3.6, 1.4, '#a1a5bd', '#8f91ac', '#8387a1');
+    const sailX = LIMIT - 112;
+    const sailY = start + 45;
+    oval(sailX + 6, sailY + 3, -1.8, 21, 3.7, '#bcd5de7a');
+    block(sailX, sailY, -1.65, 20, 5.5, 1.6, '#d8a2a5', '#b77f95', '#99738e');
+    line([[sailX + 10, sailY + 2, 0], [sailX + 10, sailY + 2, 17]], '#876f91', 0.9);
+    poly([[sailX + 11, sailY + 2, 16], [sailX + 11, sailY + 2, 2], [sailX + 19, sailY + 2, 2]], '#f5e8df');
+    poly([[sailX + 9, sailY + 2, 12], [sailX + 9, sailY + 2, 2], [sailX + 3, sailY + 2, 2]], '#c8b1d2');
   }
 
   function scooters() {

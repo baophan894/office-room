@@ -11,5 +11,9 @@
     "dev": "node --watch src/server.mjs",
     "test": "node --test",
     "game": "node scripts/play.mjs"
+  },
+  "dependencies": {
+    "mongodb": "6.21.0",
+    "three": "0.186.0"
   }
 }

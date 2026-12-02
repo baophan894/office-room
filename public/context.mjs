@@ -59,7 +59,7 @@ export function vacantDesk(game) {
   return {
     title: 'Bàn trống',
     context: 'Văn phòng',
-    body: `<p class="context-note">Còn ${empty} chỗ trong văn phòng. Hãy phỏng vấn ứng viên để tuyển vào đội.</p>
-      <div class="context-actions">${button('Xem ứng viên', { panel: 'recruit', icon: 'user-add', variant: 'primary' })}</div>`,
+    body: `<p class="context-note">Còn ${empty} chỗ trong văn phòng. Đăng tin tuyển và xem CV ở bảng tuyển dụng.</p>
+      <div class="context-actions">${button('Mở tuyển dụng', { panel: 'recruit', icon: 'user-add', variant: 'primary' })}</div>`,
   };
 }

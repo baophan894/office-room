@@ -730,15 +730,6 @@ input[type='checkbox'] {
   min-height: 34px;
   padding: 6px 8px;
 }
-.domain-input {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 4px;
-}
-.domain-input select {
-  padding-right: 3px;
-  min-width: 60px;
-}
 .founder-controls {
   flex-shrink: 0;
   padding: 10px clamp(15px, 2vw, 26px) clamp(12px, 2.8vh, 25px);
@@ -1486,4 +1477,247 @@ kbd {
 
 [tabindex='-1']:focus {
   outline: none;
+}
+
+.scene-signs {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.scene-signs span {
+  position: absolute;
+  color: #fff0e9;
+  white-space: nowrap;
+  font-weight: 800;
+}
+
+.founder-path {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+.founder-path label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  position: relative;
+  min-height: 55px;
+  padding: 7px;
+  border: 1px solid #725b7f;
+  border-radius: 7px;
+  background: #2d2337;
+  color: #f9ebee;
+  cursor: pointer;
+}
+.founder-path label:has(:checked) {
+  background: #59425c;
+  border-color: var(--peach);
+}
+.founder-path input { width: 13px; height: 13px; flex: 0 0 auto; accent-color: #f4ad99; }
+.founder-path .ui-icon { color: #f4ad99; flex: 0 0 auto; }
+.founder-path b, .founder-path small { display: block; }
+.founder-path b { font-size: 0.75rem; }
+.founder-path small { color: #dac7dc; font-size: 0.67rem; }
+
+.recruit-form {
+  display: grid;
+  gap: 10px;
+  padding: 11px;
+  border: 1px solid #806888;
+  border-radius: 8px;
+  background: #493851;
+}
+.recruit-form > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.recruit-form label { display: grid; gap: 5px; }
+.recruit-form label :is(input, select) { width: 100%; min-width: 0; }
+.job-entry {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 0;
+  border-bottom: 1px solid #806888;
+  font-size: 0.78rem;
+}
+.job-entry small { display: block; color: #d8c4dc; margin-top: 3px; }
+.candidate-portrait {
+  display: block;
+  width: 46px;
+  aspect-ratio: 1;
+  flex-shrink: 0;
+  border-radius: 6px;
+  background: #c7afca url('/assets/candidates.webp') var(--portrait-x) var(--portrait-y) / 400% 400% no-repeat;
+}
+.application-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  margin-bottom: 6px;
+  color: #34283d;
+  background: #eedfdf;
+  border: 1px solid #e0c6d8;
+  border-radius: 7px;
+  text-align: left;
+}
+.application-row:hover { background: #fff0e5; }
+.application-row small { display: block; color: #6d526b; font-size: 0.69rem; overflow-wrap: anywhere; }
+.application-person { flex: 1; min-width: 0; }
+.application-person b { font-size: 0.87rem; }
+.application-view { display: flex; align-items: center; gap: 2px; color: #5d4366; font-weight: 800; font-size: 0.71rem; white-space: nowrap; }
+
+.document-viewer {
+  padding: 0;
+  width: min(720px, calc(100% - 32px));
+  max-width: none;
+  max-height: min(84dvh, 700px);
+  background: #322640;
+  color: #f8eaf2;
+  border: 1px solid #b898bb;
+  border-radius: 12px;
+  box-shadow: 0 24px 76px #31213a99;
+  overflow: hidden;
+}
+.document-viewer[open] { display: flex; flex-direction: column; }
+.document-viewer[data-kind='contact'] { width: min(530px, calc(100% - 32px)); }
+.document-viewer::backdrop { background: #30213680; backdrop-filter: blur(2px); }
+.document-toolbar, .document-actions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 16px;
+}
+.document-toolbar h2 { margin: 0; font-size: 0.98rem; }
+.document-toolbar .icon-button { min-width: 33px; min-height: 33px; }
+.document-viewport {
+  overscroll-behavior: contain;
+  overflow: auto;
+  padding: clamp(8px, 2vw, 20px);
+  background: #ab94b0;
+  scrollbar-color: #674d73 #c5abca;
+}
+.document-viewer[data-kind='cv'] { max-height: min(79dvh, 645px); }
+.document-actions { justify-content: flex-end; flex-wrap: wrap; }
+.document-status { margin-right: auto; font-size: 0.82rem; color: #e5cfeb; }
+.document-feedback { margin: 0; padding: 8px 16px 0; color: #ffd1cc; font-size: 0.82rem; }
+.paper {
+  padding: clamp(18px, 3.3vw, 42px);
+  background: #fff8ef;
+  color: #3d2d3e;
+  border: 1px solid #f3dfd7;
+  box-shadow: 2px 3px 10px #39284240;
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+.paper h2, .paper h3, .paper h4, .paper p { margin: 0; }
+.paper h2 { font-family: Georgia, 'Times New Roman', serif; font-size: clamp(1.55rem, 3.3vw, 2.3rem); line-height: 1.2; color: #392844; }
+.paper h3 {
+  font-size: 0.79rem;
+  font-weight: 800;
+  color: #674c6d;
+  text-transform: uppercase;
+  border-bottom: 1px solid #dfccd9;
+  padding-bottom: 5px;
+  margin-bottom: 8px;
+}
+.paper small { color: #70566d; }
+.resume-header { display: flex; gap: 18px; align-items: center; padding-bottom: 23px; border-bottom: 2px solid #ddc5d8; margin-bottom: 23px; }
+.resume-header p { font-weight: 600; margin: 4px 0; }
+.portrait-large { width: clamp(76px, 12vw, 110px); }
+.resume-body { display: grid; grid-template-columns: minmax(135px, 1fr) minmax(0, 1.65fr); gap: clamp(16px, 4vw, 34px); min-height: 360px; }
+.resume-aside { border-right: 1px solid #e5d3df; padding-right: 14px; }
+.resume-body section + section { margin-top: 21px; }
+.resume-body p { margin-top: 5px; overflow-wrap: anywhere; }
+.resume-skills { margin: 0; }
+.resume-skills > div { margin-bottom: 5px; }
+.resume-skills dd { display: flex; align-items: center; gap: 5px; margin: 0; font-size: 0.67rem; font-variant-numeric: tabular-nums; }
+.resume-skills meter { width: 80px; max-width: 82%; height: 11px; }
+.resume-skills meter::-webkit-meter-optimum-value { background: #9477b0; }
+.contact-paper h3 { margin-top: 18px; text-transform: none; font-size: 0.92rem; }
+.contact-paper p { margin-top: 6px; }
+
+.contract-paper header { text-align: center; padding-bottom: 13px; border-bottom: 1px solid #ddc5d8; }
+.contract-paper header p { font-weight: 800; margin-top: 7px; }
+.contract-terms {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 16px 0;
+  padding: 10px 13px;
+  gap: 10px 17px;
+  border: 1px solid #e6cfce;
+  background: #f9eee8;
+}
+.contract-terms dt { color: #61495e; font-size: 0.76rem; }
+.contract-terms dd { margin: 2px 0 0; font-weight: 800; }
+.contract-clause { min-height: 44px; }
+.contract-signatures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 21px; }
+.contract-signatures > div { display: grid; justify-items: start; align-content: start; gap: 4px; }
+.contract-signatures i { margin-top: 9px; color: #765576; font-size: 0.8rem; }
+.signature { position: relative; }
+.signature-mark { position: relative; width: 160px; max-width: 100%; height: 68px; border-bottom: 1px solid #b89eb9; }
+.signature-mark svg { position: absolute; inset: 0; width: 160px; height: 68px; fill: none; stroke: #574375; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.signature-pen {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 76px;
+  height: 10px;
+  background: linear-gradient(90deg, #ad775c 0 16%, #4e3d60 17% 79%, #c8946c 80% 84%, #49365a 85%);
+  clip-path: polygon(0 50%, 14% 0, 96% 0, 100% 24%, 100% 76%, 96% 100%, 14% 100%);
+  box-shadow: inset 0 -3px #34253e66;
+  offset-path: var(--pen-trail);
+  offset-anchor: 0 50%;
+  offset-rotate: -48deg;
+}
+.signature.signed path { animation: sign-ink 0.9s linear both; }
+.signature.signed .signature-pen { animation: sign-pen 0.9s linear both, pen-away 0.24s 1s ease-out forwards; }
+.signature-stamp {
+  position: absolute;
+  top: 38px;
+  right: 6px;
+  font-weight: 800;
+  color: #956079;
+  background: #fff5ef;
+  border: 2px solid #bd8095;
+  padding: 1px 5px;
+  transform: rotate(-12deg);
+  text-transform: uppercase;
+  font-size: 0.72rem;
+  animation: stamp-in 0.16s 0.95s ease-out both;
+}
+@keyframes sign-ink { to { stroke-dashoffset: 0; } }
+@keyframes sign-pen { to { offset-distance: 100%; } }
+@keyframes pen-away { to { opacity: 0; translate: 8px -6px; } }
+@keyframes stamp-in { from { opacity: 0; scale: 1.2; } to { opacity: 1; scale: 1; } }
+
+@media (max-width: 520px) {
+  .founder-path .ui-icon { display: none; }
+  .document-actions { padding: 8px 12px; }
+  .resume-body { grid-template-columns: 1fr; }
+  .resume-aside { border-right: 0; padding-right: 0; }
+  .resume-aside .resume-skills { display: grid; grid-template-columns: 1fr 1fr; }
+  .signature-mark { overflow: hidden; }
+  .signature-stamp { right: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .signature.signed path, .signature.signed .signature-pen, .signature-stamp { animation: none; }
+  .signature.signed path { stroke-dashoffset: 0; }
+  .signature.signed .signature-pen { visibility: hidden; }
+}
+
+.scene-unavailable {
+  position: absolute;
+  bottom: 60px;
+  left: clamp(12px, 2vw, 30px);
+  max-width: 22rem;
+  padding: 10px 14px;
+  border-radius: 7px;
+  color: #faeaf2;
+  background: #3c2d47;
+  font-size: 0.82rem;
+  pointer-events: none;
 }

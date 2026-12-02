@@ -1,4 +1,5 @@
 import { CITY, OFFICES, PARTNERS, companyFocus } from './catalog.mjs';
+import { offerControl } from './documents.mjs';
 import { button, esc, icon, money, num, progress, shortMoney } from './ui.mjs';
 
 const stat = (name, value) => `<div><dt>${name}</dt><dd>${value}</dd></div>`;
@@ -16,7 +17,7 @@ export function placePanel(key, game) {
     const focus = companyFocus(game.sector, game.specialty);
     return {
       title: game.name,
-      context: `${game.domain ?? office.area} · Cấp ${game.office + 1}`,
+      context: `${office.area} · Cấp ${game.office + 1}`,
       body:
         job(focus.name, 'building') +
         stats(
@@ -48,7 +49,7 @@ export function placePanel(key, game) {
           stat('Khối lượng', `${num(offer.work)} điểm`),
         ) +
         `<p class="context-note">${forecast}${offer.forecast === null ? '' : ' nếu giao cho đội đang rảnh.'}</p>` +
-        actions(button('Nhận hợp đồng', { action: 'accept', variant: 'primary', data: { id: offer.id } }));
+        actions(offerControl(offer, true));
     } else if (active) {
       body =
         job(active.title) +
